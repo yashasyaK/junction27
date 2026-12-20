@@ -160,3 +160,4 @@ Follow these rules for every file created or edited. Do not bypass them for spee
 - Never modify or delete files outside this workspace directory.
 - Never run destructive database drop commands (`dropDatabase`) or `rm -rf` without asking first.
 - Never log full `.env` contents or API keys to `console.log`.
+# junction27

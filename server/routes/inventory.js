@@ -10,7 +10,7 @@ const router = Router();
 const MAX_ROWS = 500;
 const MAX_SPREADSHEET_CHARS = 150_000;
 
-const responseProjection = '_id factoryId rawName normalizedCode category brand qty isShareable priceEstimate';
+const responseProjection = '_id factoryId rawName normalizedCode category brand qty isShareable condition hasPapers priceEstimate';
 
 router.post('/ingest', memoryUpload(), async (req, res, next) => {
   try {

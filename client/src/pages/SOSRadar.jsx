@@ -23,6 +23,7 @@ export default function SOSRadar({ activeFactory }) {
   const [partQuery, setPartQuery] = useState('');
   const [partPhoto, setPartPhoto] = useState(null);
   const [matches, setMatches] = useState(null);
+  const [onlyVerifiedNew, setOnlyVerifiedNew] = useState(false);
   const [searchDetails, setSearchDetails] = useState(null);
   const [searching, setSearching] = useState(false);
   const [requestingItemId, setRequestingItemId] = useState('');
@@ -82,12 +83,14 @@ export default function SOSRadar({ activeFactory }) {
         const form = new FormData();
         form.append('file', partPhoto);
         form.append('requesterId', activeFactory.id);
+        if (onlyVerifiedNew) form.append('onlyVerifiedNew', 'true');
         if (partQuery.trim()) form.append('partQuery', partQuery.trim());
         response = await api.post('/sos/search', form, { timeout: 120000 });
       } else {
         response = await api.post('/sos/search', {
           requesterId: activeFactory.id,
           partQuery: partQuery.trim(),
+          onlyVerifiedNew,
         });
       }
       setMatches(response.data.matches || []);
@@ -104,6 +107,10 @@ export default function SOSRadar({ activeFactory }) {
       setSearching(false);
     }
   }
+
+  const visibleMatches = onlyVerifiedNew
+    ? (matches || []).filter((match) => match.condition === 'NEW_SEALED' && match.hasPapers === true)
+    : matches || [];
 
   async function requestMatch(match) {
     if (!searchDetails?.sosId || !activeFactory?.id) return;
@@ -185,22 +192,36 @@ export default function SOSRadar({ activeFactory }) {
             <div className="mt-6 border-t border-[#edf0e9] pt-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#89958d]">Ranked matches</p>
-                <span className="rounded-full bg-[#f2f5ec] px-2.5 py-1 text-[10px] font-bold text-[#637a42]">{matches?.length || 0} nearby</span>
+                <span className="rounded-full bg-[#f2f5ec] px-2.5 py-1 text-[10px] font-bold text-[#637a42]">{visibleMatches.length} nearby</span>
               </div>
+              <label className="mb-3 flex cursor-pointer items-center gap-2 rounded-lg bg-[#f7f8f4] px-3 py-2 text-[11px] font-semibold text-[#52683b]">
+                <input
+                  type="checkbox"
+                  checked={onlyVerifiedNew}
+                  onChange={(event) => setOnlyVerifiedNew(event.target.checked)}
+                  className="size-4 accent-[#6c923d]"
+                />
+                Only Verified New Parts with Papers
+              </label>
               <div className="max-h-[390px] space-y-3 overflow-y-auto pr-1">
-                {(matches || []).map((match, index) => (
+                {visibleMatches.map((match, index) => {
+                  const verifiedNew = match.condition !== 'USED_SURPLUS' && match.hasPapers !== false;
+                  return (
                   <article key={`${match.inventoryItemId}-${index}`} className="rounded-xl border border-[#e7e9e2] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-[#25352a]">{match.normalizedCode}</p>
                         <p className="mt-1 text-xs text-[#68766e]">{match.category}{match.brand ? ` · ${match.brand}` : ''}</p>
                         <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#929d95]">{match.supplierLabel} · {match.zone}</p>
+                        <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold tracking-[0.08em] ${verifiedNew ? 'bg-[#e8f3dc] text-[#45672b]' : 'bg-[#fff0e7] text-[#a7432c]'}`}>
+                          {verifiedNew ? 'NEW + PAPERS' : 'USED / NO PAPERS — HIGH RISK'}
+                        </span>
                       </div>
                       <span className="shrink-0 rounded-lg bg-[#edf4e4] px-2.5 py-1.5 text-xs font-bold text-[#4a6428]">{match.etaMinutes} min</span>
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-[#f0f1ed] pt-3 text-[11px] text-[#7d8981]">
                       <span className="flex items-center gap-1.5"><Clock3 size={13} /> {match.distanceKm} km · Bike ETA</span>
-                      <span>{match.qty} in stock</span>
+                      <span>{match.qty} in stock{Number.isFinite(match.priceEstimate) ? ` · ₹${match.priceEstimate}` : ''}</span>
                     </div>
                     <button
                       type="button"
@@ -211,7 +232,9 @@ export default function SOSRadar({ activeFactory }) {
                       {requestingItemId === match.inventoryItemId ? 'Sending request…' : requestedSosId === searchDetails?.sosId ? 'Request pending supplier approval' : 'Request this part'}
                     </button>
                   </article>
-                ))}
+                  );
+                })}
+                {visibleMatches.length === 0 && <p className="rounded-lg bg-[#f7f8f4] px-3 py-4 text-xs text-[#76827b]">No verified new parts with papers matched this search.</p>}
               </div>
               {matches?.length > 0 && <p className="mt-3 flex items-center gap-2 text-[10px] leading-4 text-[#8a958d]"><ShieldCheck size={13} /> Supplier contact details remain masked until dispatch approval.</p>}
             </div>
@@ -237,7 +260,7 @@ export default function SOSRadar({ activeFactory }) {
                   <Popup>Active factory · {activeFactory?.zone}</Popup>
                 </CircleMarker>
               )}
-              {(matches || []).map((match, index) => {
+              {visibleMatches.map((match, index) => {
                 const position = coordinates(match.location);
                 if (!position) return null;
                 return (

@@ -35,7 +35,7 @@ const units = [
 ];
 
 const sampleInventory = [
-  { rawName: 'brng 6205 2rs skf', normalizedCode: '6205-2RS', category: 'Bearing', brand: 'SKF', qty: 4, isShareable: true, priceEstimate: 450 },
+  { rawName: 'brng 6205 2rs skf', normalizedCode: '6205-2RS', category: 'Bearing', brand: 'SKF', qty: 4, isShareable: true, condition: 'NEW_SEALED', hasPapers: true, priceEstimate: 450 },
   { rawName: 'prox sensor M18 PNP', normalizedCode: 'PROX-M18-PNP', category: 'Proximity Sensor', brand: 'Generic', qty: 2, isShareable: false, priceEstimate: 1800 },
   { rawName: 'V belt A42', normalizedCode: 'V-BELT-A42', category: 'V-Belt', brand: 'PIX', qty: 6, isShareable: true, priceEstimate: 320 },
 ];
@@ -47,7 +47,7 @@ export async function seedNagpurData({ reset = false } = {}) {
     await Factory.deleteMany({});
   }
 
-  for (const unit of units) {
+  for (const [unitIndex, unit] of units.entries()) {
     const factory = await Factory.findOneAndUpdate(
       { name: unit.name, zone: unit.zone },
       {
@@ -64,12 +64,16 @@ export async function seedNagpurData({ reset = false } = {}) {
 
     for (const item of sampleInventory) {
       const demoKey = `${unit.zone}:${unit.name}:${item.normalizedCode}`;
+      const usedBearing = item.normalizedCode === '6205-2RS' && unit.zone === 'Hingna' && [1, 2].includes(unitIndex);
       await InventoryItem.updateOne(
         { factoryId: factory._id, normalizedCode: item.normalizedCode },
         {
           $setOnInsert: {
             factoryId: factory._id,
             ...item,
+            condition: usedBearing ? 'USED_SURPLUS' : 'NEW_SEALED',
+            hasPapers: !usedBearing,
+            priceEstimate: usedBearing ? 250 : item.priceEstimate,
             demoKey,
           },
         },

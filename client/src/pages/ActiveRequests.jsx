@@ -38,7 +38,7 @@ function IncomingRequest({ request, activeFactory, onDismiss }) {
     form.append('file', photo);
     form.append('supplierId', activeFactory.id);
     try {
-      await api.post(`/sos/${request.sosId}/approve`, form, { timeout: 30000 });
+      await api.post(`/sos/${request.sosId}/approve`, form, { timeout: 120000 });
       onDismiss(request.sosId);
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Could not approve this request.');

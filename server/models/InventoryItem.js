@@ -14,6 +14,8 @@ const inventoryItemSchema = new mongoose.Schema(
     brand: { type: String, trim: true, maxlength: 100, default: null },
     qty: { type: Number, required: true, min: 0, default: 0 },
     isShareable: { type: Boolean, default: false, index: true },
+    condition: { type: String, enum: ['NEW_SEALED', 'USED_SURPLUS'], default: 'NEW_SEALED', index: true },
+    hasPapers: { type: Boolean, default: true },
     priceEstimate: { type: Number, min: 0, default: null },
     demoKey: { type: String, select: false },
   },

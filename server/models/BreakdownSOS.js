@@ -12,7 +12,7 @@ const breakdownSOSSchema = new mongoose.Schema(
     partPhotoUrl: { type: String, default: null },
     status: {
       type: String,
-      enum: ['SEARCHING', 'PENDING_APPROVAL', 'DISPATCH_READY', 'COMPLETED'],
+      enum: ['SEARCHING', 'PENDING_APPROVAL', 'DISPATCH_READY', 'COMPLETED', 'REJECTED_AT_GATE'],
       default: 'SEARCHING',
       index: true,
     },
@@ -32,6 +32,12 @@ const breakdownSOSSchema = new mongoose.Schema(
       default: null,
     },
     verificationPhotoUrl: { type: String, default: null },
+    aiInspection: {
+      riskLevel: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH'], default: null },
+      notes: { type: String, maxlength: 500, default: '' },
+    },
+    bridgeModeAcknowledged: { type: Boolean, default: false },
+    rejectedReason: { type: String, maxlength: 200, default: null },
     gatePassCode: { type: String, default: null, select: false },
   },
   { timestamps: true }

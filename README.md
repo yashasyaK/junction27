@@ -25,8 +25,8 @@ Meanwhile, the exact same part is often sitting unused in a non-competing neighb
 ## 4. Database Schema (MongoDB)
 
 - **`Factory`**: `name`, `plotNo`, `zone` (`Hingna` | `Butibori` | `MIHAN` | `GhatRoad`), `type` (`FACTORY` | `DEALER`), `verifiedBy`, `phone`, `location` (GeoJSON Point, `2dsphere` indexed).
-- **`InventoryItem`**: `factoryId`, `rawName`, `normalizedCode`, `category`, `brand`, `qty`, `isShareable` (Boolean), `priceEstimate`.
-- **`BreakdownSOS`**: `requesterId`, `partQuery`, `partPhotoUrl`, `status` (`SEARCHING` | `PENDING_APPROVAL` | `DISPATCH_READY` | `COMPLETED`), `matchedSupplierId`, `settlementMode` (`UPI_INVOICE` | `48HR_REPLACEMENT`), `verificationPhotoUrl`, `gatePassCode`.
+- **`InventoryItem`**: `factoryId`, `rawName`, `normalizedCode`, `category`, `brand`, `qty`, `isShareable` (Boolean), `condition` (`NEW_SEALED` | `USED_SURPLUS`), `hasPapers` (Boolean), `priceEstimate`.
+- **`BreakdownSOS`**: `requesterId`, `partQuery`, `partPhotoUrl`, `status` (`SEARCHING` | `PENDING_APPROVAL` | `DISPATCH_READY` | `COMPLETED` | `REJECTED_AT_GATE`), `matchedSupplierId`, `settlementMode` (`UPI_INVOICE` | `48HR_REPLACEMENT`), `verificationPhotoUrl`, `aiInspection` (`riskLevel`, `notes`), `bridgeModeAcknowledged`, `rejectedReason`, `gatePassCode`.
 
 ## 5. Folder Structure
 

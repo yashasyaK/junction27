@@ -126,10 +126,26 @@ try {
     assert.equal(data.status, 'SEARCHING');
     selectedMatch = data.matches.find((match) => match.supplierId === supplierId && match.normalizedCode === '6205-2RS');
     assert.ok(selectedMatch, 'Ambarati Automation must have a matching shareable item');
+    assert.ok(
+      data.matches.filter((match) => match.zone === 'Hingna' && match.condition === 'USED_SURPLUS' && match.hasPapers === false).length >= 2,
+      'two nearby Hingna matches must be used surplus without papers'
+    );
+    assert.ok(data.matches.some((match) => match.zone === 'GhatRoad' && match.condition === 'NEW_SEALED' && match.hasPapers === true), 'dealer match must be new and have papers');
     for (const match of data.matches) {
       assert.ok(!Object.hasOwn(match, 'phone'), 'search match must not return phone');
       assert.ok(!Object.hasOwn(match, 'plotNo'), 'search match must not return plotNo');
     }
+  });
+
+  await check('verified-new filter returns only sealed parts with papers', async () => {
+    const { response, data } = await request('/sos/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requesterId, partQuery: '6205-2RS', onlyVerifiedNew: true }),
+    });
+    assert.equal(response.status, 200);
+    assert.ok(data.matches.length > 0);
+    assert.ok(data.matches.every((match) => match.condition === 'NEW_SEALED' && match.hasPapers === true));
   });
 
   await check('request enters PENDING_APPROVAL with contact and plot masked', async () => {
@@ -166,6 +182,8 @@ try {
     assert.equal(data.status, 'DISPATCH_READY');
     approvedEvent = await approvalPromise;
     assert.equal(approvedEvent.status, 'DISPATCH_READY');
+    assert.ok(['LOW', 'MEDIUM', 'HIGH'].includes(approvedEvent.aiInspection?.riskLevel));
+    assert.equal(typeof approvedEvent.aiInspection?.notes, 'string');
     assert.match(approvedEvent.gatePassCode, /^[a-f0-9]{48}$/);
     assert.ok(approvedEvent.supplier && Object.hasOwn(approvedEvent.supplier, 'phone'), 'phone field should unlock only after approval');
     assert.ok(Object.hasOwn(approvedEvent.supplier, 'plotNo'), 'plot number field should unlock only after approval');
@@ -196,6 +214,53 @@ try {
       body: JSON.stringify({ gatePassCode: approvedEvent.gatePassCode }),
     });
     assert.equal(response.status, 409, `expected 409, received ${response.status}`);
+  });
+
+  await check('rejecting used no-paper stock logs a strike and auto-dispatches the closest sealed fallback', async () => {
+    const { response: searchResponse, data: searchData } = await request('/sos/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requesterId, partQuery: '6205-2RS' }),
+    });
+    assert.equal(searchResponse.status, 200);
+    const usedMatch = searchData.matches.find((match) => match.zone === 'Hingna' && match.condition === 'USED_SURPLUS' && match.hasPapers === false);
+    assert.ok(usedMatch, 'expected a used, no-paper Hingna match');
+    const { response: requestResponse, data: requestData } = await request(`/sos/${searchData.sosId}/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requesterId, supplierId: usedMatch.supplierId, inventoryItemId: usedMatch.inventoryItemId }),
+    });
+    assert.equal(requestResponse.status, 202);
+    const usedApprovalPromise = new Promise((resolvePromise, reject) => {
+      const timeout = setTimeout(() => reject(new Error('used-item REQUEST_APPROVED event timed out')), 120_000);
+      socket.once('REQUEST_APPROVED', (payload) => { clearTimeout(timeout); resolvePromise(payload); });
+    });
+    const { response: approvalResponse, data: approvalData } = await upload(`/sos/${requestData.sosId}/approve`, 'broken_part.png', 'image/png', { supplierId: usedMatch.supplierId });
+    assert.equal(approvalResponse.status, 200);
+    assert.equal(approvalData.status, 'DISPATCH_READY');
+    const usedApproval = await usedApprovalPromise;
+
+    const missingBridge = await request(`/sos/${requestData.sosId}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gatePassCode: usedApproval.gatePassCode }),
+    });
+    assert.equal(missingBridge.response.status, 400, 'used no-paper pickup must require bridge acknowledgement');
+
+    const { response: rejectResponse, data: rejection } = await request(`/sos/${requestData.sosId}/reject-at-gate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gatePassCode: usedApproval.gatePassCode }),
+    });
+    assert.equal(rejectResponse.status, 200);
+    assert.equal(rejection.status, 'REJECTED_AT_GATE');
+    assert.equal(rejection.warningStrikeLogged, true);
+    assert.ok(rejection.fallback, 'a sealed fallback should be auto-dispatched');
+    assert.equal(rejection.fallback.status, 'PENDING_APPROVAL');
+    assert.equal(rejection.fallback.condition, 'NEW_SEALED');
+    assert.equal(rejection.fallback.hasPapers, true);
+    const eligibleFallbacks = searchData.matches.filter((match) => match.condition === 'NEW_SEALED' && match.hasPapers === true);
+    assert.equal(rejection.fallback.distanceKm, Math.min(...eligibleFallbacks.map((match) => match.distanceKm)));
   });
 } catch {
   failed = true;

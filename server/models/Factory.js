@@ -11,6 +11,7 @@ const factorySchema = new mongoose.Schema(
     },
     type: { type: String, required: true, enum: ['FACTORY', 'DEALER'] },
     verifiedBy: { type: String, default: 'Demo seed — unverified' },
+    warningStrikes: { type: Number, min: 0, default: 0 },
     phone: { type: String, default: null, select: false },
     location: {
       type: {
